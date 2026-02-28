@@ -1,0 +1,100 @@
+# configs/config.yaml
+# Gradient-Based Meta-Learning with Fast Adaptation Weights
+# for Robust Multi-Centre Polyp Segmentation
+
+# ============================================================
+# DATA CONFIGURATION
+# ============================================================
+data:
+  root_dir: "./data"
+  image_size: 352
+  centres:
+    - name: "CVC-ClinicDB"
+      images_dir: "CVC-ClinicDB/images"
+      masks_dir: "CVC-ClinicDB/masks"
+    - name: "Kvasir-SEG"
+      images_dir: "TestDataset/Kvasir/images"
+      masks_dir: "TestDataset/Kvasir/masks"
+    - name: "CVC-ColonDB"
+      images_dir: "CVC-ColonDB/images"
+      masks_dir: "CVC-ColonDB/masks"
+    - name: "ETIS-LaribPolypDB"
+      images_dir: "ETIS-LaribPolypDB/images"
+      masks_dir: "ETIS-LaribPolypDB/masks"
+    - name: "CVC-300"
+      images_dir: "CVC-300/images"
+      masks_dir: "CVC-300/masks"
+  train_centres: ["CVC-ClinicDB", "Kvasir-SEG", "CVC-ColonDB"]
+  val_centres: ["ETIS-LaribPolypDB"]
+  test_centres: ["CVC-300"]
+  num_workers: 4
+
+# ============================================================
+# MODEL CONFIGURATION
+# ============================================================
+model:
+  encoder: "resnet34"          # Options: resnet34, resnet50, pvt_v2_b2
+  pretrained: true
+  decoder_channels: [256, 128, 64, 32]
+  use_aspp: true
+  aspp_dilations: [6, 12, 18]
+  use_faw: true                # Fast Adaptation Weights
+  faw_hidden_dim: 64
+
+# ============================================================
+# META-LEARNING CONFIGURATION
+# ============================================================
+meta_learning:
+  algorithm: "maml"            # Options: maml, reptile, meta_sgd
+  inner_lr: 0.01               # Inner loop learning rate (alpha)
+  inner_steps: 5               # Number of inner loop gradient steps
+  first_order: false           # Use first-order approximation (faster)
+  support_size: 8              # Support set size per task
+  query_size: 8                # Query set size per task
+  meta_batch_size: 4           # Number of tasks per meta-update
+  
+  # Fast Adaptation Weights
+  faw:
+    learnable_lr: true         # Learn per-parameter learning rates
+    gradient_modulation: true  # Modulate gradients with FAW
+    feature_modulation: true   # Feature-wise affine transformation
+
+# ============================================================
+# TRAINING CONFIGURATION
+# ============================================================
+training:
+  epochs: 100
+  outer_lr: 1.0e-4             # Outer loop learning rate (beta)
+  optimizer: "adam"
+  weight_decay: 1.0e-4
+  scheduler: "cosine"
+  scheduler_T_max: 100
+  warmup_epochs: 5
+  grad_clip: 1.0
+  
+  # Loss weights
+  loss:
+    bce_weight: 1.0
+    dice_weight: 1.0
+    focal_weight: 0.5
+    focal_gamma: 2.0
+
+# ============================================================
+# EVALUATION CONFIGURATION
+# ============================================================
+evaluation:
+  adaptation_steps: [0, 1, 3, 5, 10]  # Steps for adaptation curves
+  few_shot_k: [1, 5, 10, 20]          # Few-shot sample sizes
+  save_predictions: true
+  
+# ============================================================
+# EXPERIMENT CONFIGURATION
+# ============================================================
+experiment:
+  name: "meta_polyp_faw"
+  seed: 42
+  output_dir: "./outputs"
+  save_every: 10
+  log_every: 50
+  device: "cuda"
+  mixed_precision: true
